@@ -1,0 +1,7 @@
+[ALERT] 198.51.100.77: 57 failures, peak 54 in 5 min, first flagged 2026-11-01 09:00:30
+        usernames tried: admin, oracle, pi, root, test, ubuntu
+[ALERT] 203.0.113.5: 41 failures, peak 41 in 5 min, first flagged 2026-11-01 15:00:28
+        usernames tried: admin, oracle, pi, root, test, ubuntu
+        [CRITICAL] successful login as 'root' at 2026-11-01 15:05:00 after the attack began. Investigate.
+[ALERT] 198.51.100.23: 28 failures, peak 28 in 5 min, first flagged 2026-11-01 03:00:20
+        usernames tried: admin, oracle, pi, root, test, ubuntu
