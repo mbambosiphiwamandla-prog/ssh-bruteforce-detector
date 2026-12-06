@@ -13,21 +13,34 @@ ACCEPTED = re.compile(r"^(\w{3}\s+\d+\s[\d:]{8}) \S+ sshd\[\d+\]: Accepted \w+ f
 
 
 def parse_time(s, year):
-    return datetime.strptime(f"{year} {s}", "%Y %b %d %H:%M:%S")
+    try:
+        return datetime.strptime(f"{year} {s}", "%Y %b %d %H:%M:%S")
+    except ValueError as exc:
+        raise ValueError(f"invalid timestamp {s!r} for year {year}") from exc
 
 
 def analyse(path, year, threshold, window_minutes):
+    # Reject invalid ranges before they reach the rolling-window scan.
+    if threshold < 1:
+        raise ValueError("threshold must be at least 1")
+    if window_minutes < 0:
+        raise ValueError("window must be zero or greater")
+
     fails = defaultdict(list)      # ip -> [(time, user)]
     accepts = defaultdict(list)    # ip -> [(time, user)]
     with open(path) as f:
-        for line in f:
+        for line_number, line in enumerate(f, 1):
             m = FAILED.match(line)
+            events = fails if m else accepts
+            if not m:
+                m = ACCEPTED.match(line)
             if m:
-                fails[m.group(3)].append((parse_time(m.group(1), year), m.group(2)))
-                continue
-            m = ACCEPTED.match(line)
-            if m:
-                accepts[m.group(3)].append((parse_time(m.group(1), year), m.group(2)))
+                try:
+                    event_time = parse_time(m.group(1), year)
+                except ValueError as exc:
+                    # Include the source location to make malformed log entries easy to find.
+                    raise ValueError(f"{path}:{line_number}: {exc}") from exc
+                events[m.group(3)].append((event_time, m.group(2)))
 
     window = timedelta(minutes=window_minutes)
     findings = []
@@ -63,7 +76,13 @@ def main():
     p.add_argument("--threshold", type=int, default=10, help="failures to flag (default 10)")
     p.add_argument("--window", type=int, default=5, help="window in minutes (default 5)")
     a = p.parse_args()
-    results = analyse(a.logfile, a.year, a.threshold, a.window)
+    # Show expected input failures as CLI errors rather than tracebacks.
+    try:
+        results = analyse(a.logfile, a.year, a.threshold, a.window)
+    except OSError as exc:
+        p.error(f"cannot read {a.logfile}: {exc}")
+    except ValueError as exc:
+        p.error(str(exc))
     if not results:
         print("No brute-force activity found.")
         return
